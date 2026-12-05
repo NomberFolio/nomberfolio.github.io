@@ -235,7 +235,8 @@ if($('#vGrid')){
  $('#vTopics').innerHTML='<span class="lbl">Topic</span>'+chip('topic','all','All',VV.length)+topics.map(t=>chip('topic',t,t,tc[t])).join('');
  const render=()=>{
   const q=st.q.trim().toLowerCase();
-  let L=(HIDDEN.has(st.topic)?V:VV).filter(v=>(st.year==='all'||v.d.startsWith(st.year))&&(st.topic==='all'||v.tp.includes(st.topic))&&(!q||(v.t+' '+(v.desc||'')+' '+v.tp.join(' ')).toLowerCase().includes(q)));
+  const pool=(st.topic==='all'&&q)||HIDDEN.has(st.topic)?V:VV;
+  let L=pool.filter(v=>(st.year==='all'||v.d.startsWith(st.year))&&(st.topic==='all'||v.tp.includes(st.topic))&&(!q||(v.t+' '+(v.desc||'')+' '+v.tp.join(' ')).toLowerCase().includes(q)));
   const S={new:(a,b)=>b.d.localeCompare(a.d),old:(a,b)=>a.d.localeCompare(b.d),views:(a,b)=>(b.xv||0)-(a.xv||0),likes:(a,b)=>(b.xl||0)-(a.xl||0)};
   L=L.slice().sort(S[st.sort]);
   $('#vCount').textContent=`${L.length} video${L.length===1?'':'s'}`+(L.length?` · ${nf(L.reduce((a,v)=>a+(v.xv||0),0))} X views`:'');
