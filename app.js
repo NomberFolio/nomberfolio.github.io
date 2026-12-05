@@ -24,10 +24,10 @@ const LINKS=[
  ['tg','Telegram','https://t.me/Nomboerto','@Nomboerto','tg'],
  ['x','X / Twitter','https://x.com/NomberFax','@NomberFax'],
  ['mail','Email','mailto:NomberContact@proton.me','NomberContact@proton.me'],
- ['be','Behance','https://www.behance.net/nomberfax','design'],
- ['yt','YouTube','https://www.youtube.com/@NomberCrypto','archive'],
  ['cmc','CoinMarketCap','https://coinmarketcap.com/community/profile/NomberFax/','verified creator','cmc'],
- ['tg','Telegram blog','https://t.me/nomberfax','RU'],
+ ['yt','YouTube','https://www.youtube.com/@NomberCrypto','archive'],
+ ['tg','Telegram blog','https://t.me/NomberFax','Work'],
+ ['tg','Telegram blog','https://t.me/nomberfax','Life'],
 ];
 // older profiles: kept as small links, no longer active channels
 const OLD=[['Medium','https://medium.com/@NomberFax'],['Teletype','https://teletype.in/@nomberfax'],['Binance Square','https://www.binance.com/en/square/profile/nomberfax'],['Farcaster','https://farcaster.xyz/nomberfax'],['DSCVR','https://dscvr.one/u/NomberFax'],['link3','https://link3.to/nomberfax']];
