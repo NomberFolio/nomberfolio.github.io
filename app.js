@@ -27,7 +27,7 @@ const LINKS=[
  ['cmc','CoinMarketCap','https://coinmarketcap.com/community/profile/NomberFax/','verified creator','cmc'],
  ['yt','YouTube','https://www.youtube.com/@NomberCrypto','archive'],
  ['tg','Telegram blog','https://t.me/NomberFax','Work'],
- ['tg','Telegram blog','https://t.me/nomberfax','Life'],
+ ['tg','Telegram blog','https://t.me/NomberLife','Life'],
 ];
 // older profiles: kept as small links, no longer active channels
 const OLD=[['Medium','https://medium.com/@NomberFax'],['Teletype','https://teletype.in/@nomberfax'],['Binance Square','https://www.binance.com/en/square/profile/nomberfax'],['Farcaster','https://farcaster.xyz/nomberfax'],['DSCVR','https://dscvr.one/u/NomberFax'],['link3','https://link3.to/nomberfax']];
