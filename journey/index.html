@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My Journey | The Full Story · NomberFax</title>
+<meta name="description" content="Creating video content and visual materials for Web3 projects, backed by 10+ years of digital content creation experience and active involvement in crypto since 2019. Specializing in educational videos, graphic design, and visual storytelling for Web3 projects.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="NomberFax">
+<meta property="og:title" content="My Journey | The Full Story · NomberFax">
+<meta property="og:description" content="Creating video content and visual materials for Web3 projects, backed by 10+ years of digital content creation experience and active involvement in crypto since 2019. Specializing in educational videos, graphic design, and visual storytelling for Web3 projects.">
+<meta property="og:url" content="https://nomberfolio.github.io/journey/">
+<meta property="og:image" content="https://nomberfolio.github.io/assets/img/og-image.jpg?v=28">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="My Journey | The Full Story · NomberFax">
+<meta name="twitter:description" content="Creating video content and visual materials for Web3 projects, backed by 10+ years of digital content creation experience and active involvement in crypto since 2019. Specializing in educational videos, graphic design, and visual storytelling for Web3 projects.">
+<meta name="twitter:image" content="https://nomberfolio.github.io/assets/img/og-image.jpg?v=28">
+<meta name="theme-color" content="#07070d">
+<meta name="referrer" content="no-referrer">
+<base href="/">
+<link rel="icon" href="/assets/img/x_avatar.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/styles.css?v=28">
+</head>
+<body>
+<div class="bg-grid" aria-hidden="true"></div>
+<header class="nav">
+ <a class="logo" href="/">Nomber<span>Fax</span></a>
+ <nav><a href="/">Home</a><a href="/#experience">Experience</a><a href="/#lounge">INJ Lounge</a><a href="/videos/">Videos</a><a href="/design/">Design</a><a href="/art3d.html">Art & 3D</a><a href="/#contacts">Contacts</a><a href="/thanks.html">Kind words</a></nav>
+ <button class="burger" aria-label="Menu"><span></span><span></span><span></span></button>
+</header>
+<main>
+<div class="hero-wrap"><div class="aurora" aria-hidden="true" style="height:520px;opacity:.35"><i></i><i></i><i></i></div>
+<section class="wrap page-head j-head">
+ <a class="back j-back" href="/#quest">← Back to map</a>
+ <div class="sec-head rv"><span class="kicker">My Journey</span><h1 style="font-size:clamp(2rem,4.5vw,3.4rem);margin:6px 0 10px">My Journey | <span class="grad">The Full Story</span></h1>
+ <p class="j-lead">Every journey begins somewhere.</p>
+ <p class="muted">All <b id="jTotal">0</b> stops of my Web3 path in order, <span id="jRange"></span>. The same events as the interactive map, told one after another.</p></div>
+</section></div>
+<section class="wrap journey" id="journey">
+ <div class="j-tools" id="jTools">
+  <div class="j-top">
+   <div class="j-modes" role="tablist" aria-label="View mode">
+    <button role="tab" data-jm="deck" aria-selected="true" aria-controls="jDeck"><span aria-hidden="true">◧</span> Interactive Journey</button>
+    <button role="tab" data-jm="story" aria-selected="false" aria-controls="jStory"><span aria-hidden="true">☰</span> Extended Story</button>
+   </div>
+   <div class="j-meta"><span class="j-found" id="jFound" aria-live="polite"></span><button class="btn sm j-ftoggle" id="jFilt" type="button" aria-expanded="false" aria-controls="jCats">Filters <b id="jFiltN"></b></button><button class="btn sm" id="jReset" type="button">Reset</button><button class="btn sm" id="jCopy" type="button">🔗 Copy link</button></div>
+  </div>
+  <div class="chips j-row" id="jCats" role="toolbar" aria-label="Filter by category"></div>
+  <div class="j-row2"><div class="chips" id="jYears" role="toolbar" aria-label="Filter by year"></div><div class="chips" id="jJump" role="toolbar" aria-label="Jump to a year"></div></div>
+ </div>
+ <div class="jd" id="jDeck" role="tabpanel" aria-label="Interactive Journey">
+  <div class="jd-stage" id="jdStage" aria-roledescription="carousel" aria-label="Journey events"><div class="jd-track" id="jdTrack" aria-live="polite"></div></div>
+  <div class="jd-ctrl">
+   <button class="jd-arrow" id="jdPrev" type="button" aria-label="Previous event">←</button>
+   <div class="jd-mid"><span class="jd-count" id="jdCount"></span><div class="jd-mini" id="jdMini" aria-label="Timeline"></div></div>
+   <button class="jd-arrow" id="jdNext" type="button" aria-label="Next event">→</button>
+  </div>
+  <p class="q-hint muted small">Arrows, mouse wheel or swipe move through the story · Home / End jump to the first and the latest stop</p>
+  <p class="j-outro sm">And the story continues...</p>
+ </div>
+ <div class="js" id="jStory" role="tabpanel" aria-label="Extended Story" hidden>
+  <div class="js-intro j-rev in"><span>Chapter one</span><b>Every journey begins somewhere.</b></div>
+  <div class="js-list" id="jsList"></div>
+  <div class="js-outro"><b>And the story continues...</b><a class="btn sm" href="/#quest">← Back to the map</a></div>
+ </div>
+ <div class="js-prog" aria-hidden="true"><i id="jsProg"></i></div>
+ <div class="js-hud" id="jsHud" hidden><button id="jsPrev" type="button" aria-label="Previous event">↑</button><span id="jsCount"></span><button id="jsNext" type="button" aria-label="Next event">↓</button></div>
+</section>
+</main>
+<footer class="wrap foot"><span>© <span id="year">2026</span> NomberFax</span><button class="mail-copy" data-copy="NomberContact@proton.me" title="Click to copy">✉ NomberContact@proton.me</button><a class="foot-site" href="https://nomberprojects.github.io/" target="_blank" rel="noopener"><b>NomberProjects.github.io ↗</b><small>My main site with projects</small></a><span>Video stats: public X metrics, Oct 2026.</span></footer>
+<script src="/data.js?v=28"></script>
+<script src="/app.js?v=28"></script>
+</body>
+</html>

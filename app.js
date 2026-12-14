@@ -485,10 +485,12 @@ if($('#kindWords')&&D.kind){
  document.addEventListener('keydown',e=>{if(e.key==='Escape')$$('.k-rx.open').forEach(x=>x.classList.remove('open'))});
 }
 
+/* map categories: shared by the journey map and the My Journey page */
+const MAPCAT={milestone:['Milestone','#ffcc4d'],irl:['IRL','#2bff88'],video:['Video','#00e5ff'],lounge:['INJ Lounge','#a58bff'],unusual:['Unusual','#ff3ea5'],thread:['Thread','#ff9a3c']},MAPTAG={nft:['NFT','#c084fc']};
 /* ---------- Knight's path map ---------- */
 if($('#quest')&&D.map){
  const M=D.map.slice().sort((a,b)=>a.date.localeCompare(b.date)),VX={};V.forEach(v=>{if(v.x)VX[v.x]=v});
- const CAT={milestone:['Milestone','#ffcc4d'],irl:['IRL','#2bff88'],video:['Video','#00e5ff'],lounge:['INJ Lounge','#a58bff'],unusual:['Unusual','#ff3ea5'],thread:['Thread','#ff9a3c']},TAG={nft:['NFT','#c084fc']};
+ const CAT=MAPCAT,TAG=MAPTAG;
  const has=(n,f)=>f==='all'||(f==='star'?!!n.star:n.cat===f||(n.tags||[]).includes(f)),FC={...CAT,...TAG};
  const track=$('#qTrack'),svg=$('#qSvg'),map=$('#qMap'),panel=$('#qPanel'),kn=$('#qKnight');kn.textContent='';
  let cur=M.findIndex(n=>n.title.startsWith('Knighted')),filt='all';if(cur<0)cur=0;
@@ -560,6 +562,240 @@ if($('#quest')&&D.map){
  map.addEventListener('wheel',e=>{if(Math.abs(e.deltaY)>Math.abs(e.deltaX)&&map.scrollWidth>map.clientWidth){const before=map.scrollLeft;map.scrollLeft+=e.deltaY;if(map.scrollLeft!==before)e.preventDefault()}},{passive:false});
  layout();show(cur,false);requestAnimationFrame(()=>place(true));
  let rt;addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(layout,150)});
+}
+
+/* ---------- My Journey | The Full Story (alternative view of D.map) ---------- */
+if($('#journey')&&D.map){
+ const FC={...MAPCAT,...MAPTAG},VX={};V.forEach(v=>{if(v.x)VX[v.x]=v});
+ const slugify=s=>String(s).toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/&/g,' and ').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,64).replace(/-+$/,'');
+ // same source as the map: D.map, ordered by real date, ties keep the original array order
+ const seen={};
+ const E=D.map.map((n,i)=>({n,i})).sort((a,b)=>a.n.date.localeCompare(b.n.date)||a.i-b.i).map(({n,i},k)=>{
+  let id=n.date+'-'+slugify(n.title);if(seen[id])id+='-'+(++seen[id]);else seen[id]=1;
+  return Object.assign({},n,{id,k,src:i,y:n.date.slice(0,4)})});
+ const T=E.length,YEARS=[...new Set(E.map(e=>e.y))];
+ const has=(e,f)=>f==='all'||e.cat===f||(e.tags||[]).includes(f);
+ const st={cat:'all',year:'all',hl:false,mode:'deck'};
+ const pass=e=>has(e,st.cat)&&(st.year==='all'||e.y===st.year)&&(!st.hl||!!e.star);
+ let L=E.slice(),pos=0;
+ const LS='nfJourneyMode',Q=new URLSearchParams(location.search);
+ let m=(Q.get('mode')||'').toLowerCase();m={interactive:'deck',deck:'deck',story:'story',extended:'story'}[m]||'';
+ if(!m){try{m=localStorage.getItem(LS)||''}catch(_){}}
+ st.mode=m==='story'?'story':'deck';
+ if(FC[Q.get('cat')])st.cat=Q.get('cat');
+ if(YEARS.includes(Q.get('year')))st.year=Q.get('year');
+ if(Q.get('hl')==='1')st.hl=true;
+ const byId=id=>E.find(e=>e.id===id);
+ const hashId=()=>{try{return decodeURIComponent(location.hash.slice(1))}catch(_){return ''}};
+ let want=byId(hashId());
+ if(want&&!pass(want)){st.cat='all';st.year='all';st.hl=false}
+
+ const deck=$('#jDeck'),story=$('#jStory'),track=$('#jdTrack'),stage=$('#jdStage'),mini=$('#jdMini'),sList=$('#jsList');
+ $('#jTotal').textContent=T;
+ if(T)$('#jRange').textContent=`${fm(E[0].date)} → ${fm(E[T-1].date)}`;
+ const dateOf=e=>e.dl||fd(e.date);
+ const catOf=e=>FC[e.cat]||[e.cat,'#7c5cff'];
+ const chips=e=>{const [cl,cc]=catOf(e);
+  return `<span class="qp-cat" style="--c:${cc}"><i></i>${esc(cl)}</span>`+(e.tags||[]).filter(t=>MAPTAG[t]).map(t=>`<span class="qp-cat" style="--c:${MAPTAG[t][1]}"><i></i>${esc(MAPTAG[t][0])}</span>`).join('')
+   +((e.tags||[]).includes('newyear')?'<span class="j-ny">🎄 New Year</span>':'')+(e.star?'<span class="qp-star">★ Highlight</span>':'')};
+ const img=(u,lazy,cls='')=>u?(lazy?`<img${cls?` class="${cls}"`:''} data-src="${esc(u)}" alt=""${cls?' aria-hidden="true"':''}>`:`<img${cls?` class="${cls}"`:''} src="${esc(u)}" loading="lazy" decoding="async" alt=""${cls?' aria-hidden="true"':''}>`):'';
+ const pic=e=>{const v=e.vid&&VX[e.vid];return v?v.img:(e.poster||e.img||'')};
+ // media component: X video from the archive, standalone X/Lounge mp4, image, or a placeholder
+ function media(e,lazy){
+  const v=e.vid&&VX[e.vid];
+  if(v)return `<div class="player j-media" data-mp4="${esc(v.mp4||'')}" data-yt="${v.yt||''}" data-x="${v.x}" data-poster="${esc(v.img)}" role="button" tabindex="0" aria-label="Play video: ${esc(e.title)}">${img(v.img,lazy)}<button class="play" tabindex="-1" aria-label="Play"></button><span class="src">${ICON.x} video</span>${v.dur?`<span class="dur">${dur(v.dur)}</span>`:''}</div>`;
+  if(e.mp4)return `<div class="player j-media" data-mp4="${esc(e.mp4)}" data-x="${e.x||''}" data-xu="${esc(e.xu||'')}" data-poster="${esc(e.poster||e.img||'')}" role="button" tabindex="0" aria-label="Play video: ${esc(e.title)}">${img(e.poster||e.img,lazy)}<button class="play" tabindex="-1" aria-label="Play"></button><span class="src">${ICON.x} video</span></div>`;
+  if(e.img)return `<div class="qp-img j-media${/logos\//.test(e.img)?' logo':''}">${img(e.img,lazy)}</div>`;
+  const [cl]=catOf(e);
+  return `<div class="j-ph j-media" aria-hidden="true"><b>${esc(e.y)}</b><span>${esc(cl)}</span></div>`;
+ }
+ const links=e=>{const xu=e.xu||(e.x?xurl(e.x):'');
+  return `${xu?`<a class="btn sm primary" href="${esc(xu)}" target="_blank" rel="noopener">${ICON.x} Open on X ↗</a>`:''}${e.x2?`<a class="btn sm qp-sub" href="${xurl(e.x2)}" target="_blank" rel="noopener">${esc(e.label2||'Day 1')} ↗</a>`:''}${e.link?`<a class="btn sm" href="${esc(e.link)}" ${/^https?:/.test(e.link)?'target="_blank" rel="noopener"':''}>${esc(e.label||'Open')} ↗</a>`:''}`};
+ const stats=e=>(e.imp||e.likes||e.extra)?`<div class="qp-m">${e.imp?`<span>👁 <b>${e.imp.toLocaleString('en-US')}</b> impressions</span>`:''}${e.likes?`<span>♥ <b>${e.likes.toLocaleString('en-US')}</b></span>`:''}${e.extra?`<span>▶ ${esc(e.extra)}</span>`:''}</div>`:'';
+ const num=(i,n)=>`${String(i+1).padStart(String(n).length,'0')} / ${n}`;
+
+ /* filters */
+ function chipsUI(){
+  const cnt=(c,y,h)=>E.filter(e=>has(e,c)&&(y==='all'||e.y===y)&&(!h||!!e.star)).length;
+  $('#jCats').innerHTML='<span class="lbl">Category</span>'+[['all','All',null],...Object.entries(FC).map(([k,[l,c]])=>[k,l,c])].map(([k,l,c])=>
+   `<button class="chip q-chip" data-jc="${k}" aria-pressed="${st.cat===k}"${c?` style="--c:${c}"`:''}>${c?'<i></i>':''}${esc(l)}<em>${cnt(k,st.year,st.hl)}</em></button>`).join('')
+   +`<button class="chip j-hl" data-jh aria-pressed="${st.hl}">★ Highlights only<em>${cnt(st.cat,st.year,true)}</em></button>`;
+  $('#jYears').innerHTML='<span class="lbl">Year</span>'+['all',...YEARS].map(y=>`<button class="chip" data-jy="${y}" aria-pressed="${st.year===y}">${y==='all'?'All years':y}<em>${cnt(st.cat,y,st.hl)}</em></button>`).join('');
+  const ly=new Set(L.map(e=>e.y));
+  $('#jJump').innerHTML='<span class="lbl">Jump to</span>'+YEARS.map(y=>`<button class="chip j-jump" data-jj="${y}"${ly.has(y)?'':' disabled'}>${y}</button>`).join('');
+  const f=st.cat!=='all'||st.year!=='all'||st.hl;
+  $('#jFound').innerHTML=f?`<b>${L.length}</b> of ${T} events`:`All <b>${T}</b> events`;
+  $('#jReset').disabled=!f;
+  $('#jFiltN').textContent=(st.cat!=='all')+(st.year!=='all')+st.hl||'';
+ }
+ function apply(keepId){
+  const cur=keepId?byId(keepId):L[pos];
+  L=E.filter(pass);
+  let p=cur?L.findIndex(e=>e.id===cur.id):0;
+  if(p<0&&cur){p=L.findIndex(e=>e.k>=cur.k);if(p<0)p=L.length-1}
+  pos=Math.max(0,p);
+  chipsUI();buildDeck();buildStory();go(pos,{instant:true});
+ }
+
+ /* mode 1: interactive journey */
+ const EMPTY='<div class="j-empty"><p>No events match these filters.</p><button class="btn sm" data-jreset>Reset filters</button></div>';
+ function buildDeck(){
+  track.innerHTML=L.length?L.map((e,i)=>{const [,cc]=catOf(e),p=pic(e);
+   return `<article class="jd-card" data-p="${i}" style="--c:${cc}" aria-roledescription="slide" aria-label="${esc(dateOf(e))}: ${esc(e.title)}">
+    <div class="jd-media">${img(p,1,'j-bg')}${media(e,1)}</div>
+    <div class="jd-body">
+     <div class="qp-top">${chips(e)}</div>
+     <div class="jd-date"><b>${esc(dateOf(e))}</b><span>Stop ${num(e.k,T)}</span></div>
+     <h3>${esc(e.title)}</h3>
+     <div class="jd-desc" tabindex="0"><p>${esc(e.desc||'')}</p></div>
+     ${stats(e)}
+     <div class="qp-links">${links(e)}</div>
+    </div></article>`}).join(''):EMPTY;
+  const ys={};
+  mini.innerHTML=L.map((e,i)=>{const y=ys[e.y]?'':(ys[e.y]=1,`<span class="jm-y">${e.y}</span>`);
+   return `<button class="jm${e.star?' star':''}" data-p="${i}" style="--c:${catOf(e)[1]}" aria-label="${esc(dateOf(e))}: ${esc(e.title)}">${y}<i></i></button>`}).join('')+'<span class="jm-fill" aria-hidden="true"></span>';
+  deck.classList.toggle('is-empty',!L.length);
+ }
+ function paintDeck(instant){
+  const cards=track.children;
+  track.classList.toggle('no-anim',!!instant||RM);
+  for(const c of cards){if(!c.dataset.p)continue;const d=+c.dataset.p-pos,a=Math.abs(d);
+   c.style.transform=`translateX(${d*96}%) scale(${d?.86:1})`;
+   c.style.opacity=a>1?0:(d?.38:1);c.style.zIndex=10-a;c.style.visibility=a>2?'hidden':'visible';
+   c.classList.toggle('on',!d);c.setAttribute('aria-hidden',d?'true':'false');
+   c.querySelectorAll('a,button,[tabindex]').forEach(x=>{if(d)x.setAttribute('tabindex','-1');else x.removeAttribute('tabindex')});
+   if(!d){c.querySelectorAll('.player').forEach(x=>x.setAttribute('tabindex','0'));const ds=c.querySelector('.jd-desc');if(ds)ds.setAttribute('tabindex','0')}
+   if(a<=2)c.querySelectorAll('img[data-src]').forEach(im=>{im.src=im.dataset.src;im.removeAttribute('data-src')});
+  }
+  if(instant)requestAnimationFrame(()=>track.classList.remove('no-anim'));
+  $('#jdPrev').disabled=pos<=0;$('#jdNext').disabled=pos>=L.length-1;
+  $('#jdCount').innerHTML=L.length?`<b>${pos+1}</b> / ${L.length}`:'0 / 0';
+  mini.querySelectorAll('.jm').forEach(b=>{const p=+b.dataset.p;b.classList.toggle('on',p===pos);b.classList.toggle('done',p<pos);b.setAttribute('aria-current',p===pos?'step':'false')});
+  const f=mini.querySelector('.jm-fill');if(f)f.style.width=L.length>1?(pos/(L.length-1)*100)+'%':'0';
+ }
+
+ /* mode 2: extended story */
+ function buildStory(){
+  if(!L.length){sList.innerHTML=EMPTY;return}
+  let h='',y='';
+  L.forEach((e,i)=>{
+   if(e.y!==y){if(y)h+='</section>';y=e.y;const n=L.filter(x=>x.y===y).length;
+    h+=`<section class="js-year" data-y="${y}" aria-label="${y}"><div class="js-ydiv j-rev"><b>${y}</b><span>${n} ${n===1?'stop':'stops'}</span></div>`}
+   const [,cc]=catOf(e);
+   h+=`<article class="js-card j-rev" data-p="${i}" id="ev-${e.id}" style="--c:${cc}">
+    <span class="js-dot" aria-hidden="true"></span>
+    <header class="js-head"><div class="js-date"><b>${esc(dateOf(e))}</b><span>Stop ${num(e.k,T)}</span></div><div class="qp-top">${chips(e)}</div></header>
+    <h3>${esc(e.title)}</h3>
+    <div class="js-media">${img(pic(e),0,'j-bg')}${media(e,0)}</div>
+    <p class="js-desc">${esc(e.desc||'')}</p>
+    ${stats(e)}
+    <div class="qp-links">${links(e)}<button class="btn sm j-share" data-share="${i}" aria-label="Copy link to this event">🔗 Copy link</button></div>
+   </article>`});
+  sList.innerHTML=h+'</section>';
+  sList.querySelectorAll('.j-rev').forEach(el=>{if(rio&&!RM)rio.observe(el);else el.classList.add('in')});
+ }
+ const rio='IntersectionObserver' in window?new IntersectionObserver(es=>es.forEach(x=>{if(x.isIntersecting){x.target.classList.add('in');rio.unobserve(x.target)}}),{rootMargin:'0px 0px -6% 0px',threshold:.05}):null;
+ const cardEl=i=>sList.querySelector(`.js-card[data-p="${i}"]`);
+ let lock=0;
+ function scrollStory(i,instant){const el=cardEl(i);if(!el)return;el.classList.add('in');
+  const sm=!instant&&!RM;lock=Date.now()+(sm?1600:60);
+  scrollTo({top:Math.max(0,absTop(el)-84),behavior:sm?'smooth':'instant'})}
+ const absTop=el=>{let y=0;for(let n=el;n;n=n.offsetParent)y+=n.offsetTop;return y};
+ addEventListener('scrollend',()=>{if(lock){lock=0;onScroll()}});
+ function paintStory(){
+  $('#jsCount').innerHTML=L.length?`<em>${L[pos].y}</em><b>${pos+1}</b> / ${L.length}`:'0 / 0';
+  $('#jsPrev').disabled=pos<=0;$('#jsNext').disabled=pos>=L.length-1;
+  sList.querySelectorAll('.js-card.on').forEach(c=>c.classList.remove('on'));const c=cardEl(pos);if(c)c.classList.add('on');
+ }
+ let raf=0;
+ function onScroll(){if(raf)return;raf=requestAnimationFrame(()=>{raf=0;if(st.mode!=='story')return;
+  const r=story.getBoundingClientRect(),vh=innerHeight,tot=r.height-vh;
+  $('#jsProg').style.transform=`scaleX(${tot>0?Math.min(1,Math.max(0,-r.top/tot)):0})`;
+  $('#jsHud').classList.toggle('show',r.top<vh*.6&&r.bottom>vh*.4);
+  if(Date.now()<lock)return;
+  const line=vh*.38;let p=0;const cs=sList.querySelectorAll('.js-card');
+  for(const c of cs){if(c.getBoundingClientRect().top<=line)p=+c.dataset.p;else break}
+  if(p!==pos){pos=p;paintStory();paintDeck(true);urlSoon()}})}
+ addEventListener('scroll',onScroll,{passive:true});addEventListener('resize',onScroll);
+
+ /* shared navigation + url */
+ let ut;const urlSoon=()=>{clearTimeout(ut);ut=setTimeout(writeUrl,250)};
+ function linkFor(e){const sp=new URLSearchParams();sp.set('mode',st.mode==='story'?'story':'interactive');
+  if(st.cat!=='all')sp.set('cat',st.cat);if(st.year!=='all')sp.set('year',st.year);if(st.hl)sp.set('hl','1');
+  return location.pathname+'?'+sp+(e?'#'+e.id:'')}
+ function writeUrl(){const u=linkFor(L[pos]);if(location.pathname+location.search+location.hash!==u)history.replaceState(null,'',u)}
+ function go(p,o={}){
+  if(!L.length){paintDeck(true);paintStory();writeUrl();return}
+  const np=Math.max(0,Math.min(L.length-1,p)),moved=np!==pos;pos=np;
+  if(moved||o.instant)stopAll();
+  paintDeck(o.instant||st.mode!=='deck');paintStory();
+  if(st.mode==='story'&&!o.noScroll)scrollStory(pos,o.instant);
+  writeUrl();
+ }
+ function setMode(mm,scroll=true){st.mode=mm;try{localStorage.setItem(LS,mm)}catch(_){}
+  stopAll();deck.hidden=mm!=='deck';story.hidden=mm!=='story';
+  J.classList.toggle('mode-story',mm==='story');
+  $$('[data-jm]').forEach(b=>{const on=b.dataset.jm===mm;b.setAttribute('aria-selected',on);b.tabIndex=on?0:-1});
+  $('#jsHud').hidden=mm!=='story';
+  if(mm==='story'){if(scroll)scrollStory(pos,true);onScroll()}
+  else{paintDeck(true);if(scroll){const t=deck.getBoundingClientRect().top;if(t<0||t>innerHeight*.5)scrollTo({top:Math.max(0,$('#jTools').getBoundingClientRect().top+scrollY-74),behavior:'instant'})}}
+  writeUrl();
+ }
+ const J=$('#journey');
+ const copy=u=>{const v=location.origin+u,done=()=>toast('Link copied');
+  const fb=()=>{const i=document.createElement('textarea');i.value=v;i.style.position='fixed';i.style.opacity='0';document.body.appendChild(i);i.select();try{document.execCommand('copy')}catch(_){}i.remove();done()};
+  navigator.clipboard?navigator.clipboard.writeText(v).then(done,fb):fb()};
+ J.addEventListener('click',e=>{
+  const t=e.target;let b;
+  if((b=t.closest('[data-jm]'))){if(b.dataset.jm!==st.mode)setMode(b.dataset.jm);return}
+  if((b=t.closest('[data-jc]'))){st.cat=b.dataset.jc;apply();return}
+  if(t.closest('[data-jh]')){st.hl=!st.hl;apply();return}
+  if((b=t.closest('[data-jy]'))){st.year=b.dataset.jy;apply();return}
+  if(t.closest('#jReset,[data-jreset]')){st.cat='all';st.year='all';st.hl=false;apply();return}
+  if((b=t.closest('[data-jj]'))){const i=L.findIndex(x=>x.y===b.dataset.jj);if(i<0)return;
+   if(st.mode==='story'){const s=sList.querySelector(`.js-year[data-y="${b.dataset.jj}"]`);go(i,{noScroll:true});if(s){lock=Date.now()+1600;scrollTo({top:absTop(s)-74,behavior:RM?'instant':'smooth'})}}else go(i);return}
+  if(t.closest('#jdPrev,#jsPrev')){go(pos-1);return}
+  if(t.closest('#jdNext,#jsNext')){go(pos+1);return}
+  if((b=t.closest('.jm'))){go(+b.dataset.p);return}
+  if((b=t.closest('[data-share]'))){copy(linkFor(L[+b.dataset.share]));return}
+  if(t.closest('#jCopy')){copy(linkFor(L[pos]));return}
+  if((b=t.closest('#jFilt'))){const o=$('#jTools').classList.toggle('open');b.setAttribute('aria-expanded',o);return}
+ });
+ // neighbours in the deck: a click brings them to the centre instead of opening media/links
+ track.addEventListener('click',e=>{const c=e.target.closest('.jd-card');if(c&&!c.classList.contains('on')){e.preventDefault();e.stopPropagation();go(+c.dataset.p)}},true);
+ // wheel, swipe, keys
+ let wl=0;
+ stage.addEventListener('wheel',e=>{if(st.mode!=='deck'||!L.length)return;
+  const hz=Math.abs(e.deltaX)>Math.abs(e.deltaY),d=hz?e.deltaX:e.deltaY;if(Math.abs(d)<4)return;
+  const sc=!hz&&e.target.closest('.jd-desc');
+  if(sc&&(d>0?sc.scrollTop+sc.clientHeight<sc.scrollHeight-1:sc.scrollTop>0))return;
+  const dir=d>0?1:-1;if(!hz&&((dir>0&&pos>=L.length-1)||(dir<0&&pos<=0)))return;
+  e.preventDefault();const now=Date.now();if(now-wl<520)return;wl=now;go(pos+dir)},{passive:false});
+ let sx=null,sy=0;
+ stage.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse')return;sx=e.clientX;sy=e.clientY});
+ stage.addEventListener('pointerup',e=>{if(sx==null)return;const dx=e.clientX-sx,dy=e.clientY-sy;sx=null;
+  if(Math.abs(dx)>45&&Math.abs(dx)>Math.abs(dy)*1.2)go(pos+(dx<0?1:-1))});
+ stage.addEventListener('pointercancel',()=>{sx=null});
+ document.addEventListener('keydown',e=>{
+  if(e.altKey||e.ctrlKey||e.metaKey||!L.length)return;
+  const t=e.target;if(t.closest&&t.closest('input,select,textarea,video,iframe,[contenteditable="true"]'))return;
+  if(t.closest&&t.closest('[role=tablist]')&&(e.key==='ArrowLeft'||e.key==='ArrowRight')){e.preventDefault();setMode(st.mode==='deck'?'story':'deck');$(`[data-jm="${st.mode}"]`).focus();return}
+  const k={ArrowRight:1,ArrowLeft:-1}[e.key];
+  if(k){e.preventDefault();go(pos+k);return}
+  if(e.key==='Home'||e.key==='End'){e.preventDefault();go(e.key==='Home'?0:L.length-1)}
+ });
+ addEventListener('hashchange',()=>{const w=byId(hashId());if(!w)return;if(!pass(w)){st.cat='all';st.year='all';st.hl=false;apply(w.id)}else go(L.findIndex(x=>x.id===w.id))});
+
+ // init
+ L=E.filter(pass);pos=want?Math.max(0,L.findIndex(e=>e.id===want.id)):0;
+ chipsUI();buildDeck();buildStory();
+ setMode(st.mode,false);go(pos,{instant:true,noScroll:true});
+ // deep link: keep the linked event pinned while fonts/images settle, until the visitor interacts
+ let pin=null;const unpin=()=>{pin=null};
+ ['wheel','touchstart','pointerdown','keydown'].forEach(ev=>addEventListener(ev,unpin,{passive:true}));
+ const settle=()=>{if(!pin)return;const k=L.findIndex(e=>e.id===pin);if(k<0)return;pos=k;paintStory();paintDeck(true);
+  if(st.mode==='story')scrollStory(k,true);else scrollTo({top:Math.max(0,absTop($('#jTools'))-74),behavior:'instant'});lock=Date.now()+300;writeUrl()};
+ if(want){pin=want.id;settle();document.fonts&&document.fonts.ready.then(settle);addEventListener('load',()=>{settle();setTimeout(settle,400)},{once:true});setTimeout(()=>{settle();pin=null},2500)}
 }
 
 /* ---------- hero: animated fog + parallax ---------- */
