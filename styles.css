@@ -643,3 +643,42 @@ body.v-wall-on{overflow:hidden}
  .j-ftoggle b{display:inline-grid;place-items:center;min-width:18px;height:18px;border-radius:9px;background:var(--a1);font-size:.7rem;padding:0 5px}
  .j-ftoggle b:empty{display:none}
 }
+
+/* t53: HUD extras, dense mini timeline, copy fallback, focus, small phones */
+.js-hud .js-sep{width:1px;height:22px;background:rgba(255,255,255,.14);margin:0 2px}
+.js-hud .js-hb{width:auto;height:34px;padding:0 12px;border-radius:99px;display:inline-flex;align-items:center;gap:6px;font-size:.8rem;white-space:nowrap}
+.js-hud .js-hb em{font-style:normal;margin:0;color:#fff;font-family:inherit;font-size:.8rem}
+.jd-mini.dense{overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;scrollbar-color:rgba(165,139,255,.5) transparent;padding-bottom:4px;height:42px}
+.jd-mini.dense .jm{flex:0 0 9px;min-width:9px}
+.jd-mini.dense .jm i{width:5px;height:5px}
+.jd-mini.dense .jm.star i{width:7px;height:7px}
+.jd-mini.dense:before,.jd-mini.dense .jm-fill{display:none}
+.j-linkbox{position:fixed;left:50%;bottom:78px;transform:translateX(-50%);z-index:60;display:flex;gap:6px;align-items:center;max-width:min(92vw,560px);padding:8px;border-radius:14px;border:1px solid #ff6b8a;background:rgba(13,13,24,.96);box-shadow:0 10px 30px -10px rgba(0,0,0,.8)}
+.j-linkbox[hidden]{display:none}
+.j-linkbox input{flex:1;min-width:0;width:min(70vw,440px);background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:8px;color:#fff;padding:7px 9px;font-size:.85rem}
+.journey :focus-visible,.j-head :focus-visible,.js-hud :focus-visible{outline:2px solid #c4b5ff;outline-offset:2px}
+.jd-card:focus{outline:none}
+.j-nyf[aria-pressed=true]{border-color:#7fe3c0;color:#fff;background:rgba(127,227,192,.14)}
+@media (max-width:760px){.js-hud{max-width:calc(100vw - 16px);gap:4px}.js-hud .js-hb{padding:0 9px}.js-hud span#jsCount{min-width:74px}}
+@media (max-width:420px){
+ .js-hud .js-hb em{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+ .js-hud .js-hb{padding:0;width:34px;justify-content:center}
+ .jd-body .qp-links,.js-card .qp-links{flex-wrap:wrap;gap:6px}
+ .jd-body .qp-links .btn,.js-card .qp-links .btn{font-size:.8rem;padding:7px 10px}
+ .jd-card h3,.js-card h3{overflow-wrap:anywhere}
+ .jd-desc{min-height:0}
+}
+@media (max-width:420px){
+ .jd-body{overflow-y:auto;scrollbar-width:thin;scrollbar-color:#3a3360 transparent}
+ .jd-desc{flex:0 0 auto;overflow:visible}
+ .jd-card{grid-template-rows:minmax(120px,34%) minmax(0,1fr)}
+}
+@media (max-width:420px){
+ .js-hud{padding:5px 6px}
+ .js-hud>button:not(.js-hb){width:34px;height:34px}
+ .js-hud #jsCount{display:flex;flex-direction:column;align-items:center;line-height:1.15;min-width:52px;font-size:.78rem;white-space:nowrap}
+ .js-hud #jsCount em{margin:0;font-size:.66rem}
+}
+.js-hud .js-sep{min-width:0;flex:0 0 1px}
+.js-hud>button{flex:0 0 auto}
+.js-hud #jsCount>span{min-width:0;white-space:nowrap}

@@ -487,6 +487,18 @@ if($('#kindWords')&&D.kind){
 
 /* map categories: shared by the journey map and the My Journey page */
 const MAPCAT={milestone:['Milestone','#ffcc4d'],irl:['IRL','#2bff88'],video:['Video','#00e5ff'],lounge:['INJ Lounge','#a58bff'],unusual:['Unusual','#ff3ea5'],thread:['Thread','#ff9a3c']},MAPTAG={nft:['NFT','#c084fc']};
+/* ---------- Map event IDs (shared by the map and My Journey) ----------
+   Each event in D.map carries a permanent `id` (a frozen literal). Links use it.
+   Legacy links from the first My Journey build used date+title slugs; those are
+   recomputed here at runtime and still resolve. Events added later without an
+   `id` fall back to that slug, so the map keeps working either way. */
+const jSlug=s=>String(s).toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/&/g,' and ').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,64).replace(/-+$/,'');
+const jLegacy=(()=>{const seen={},m=new Map();if(D.map)D.map.map((n,i)=>({n,i})).sort((a,b)=>a.n.date.localeCompare(b.n.date)||a.i-b.i).forEach(({n})=>{
+ let id=n.date+'-'+jSlug(n.title);if(seen[id])id+='-'+(++seen[id]);else seen[id]=1;m.set(n,id)});return m})();
+const jId=n=>n.id||jLegacy.get(n);
+const jFind=id=>{if(!id||!D.map)return null;try{id=decodeURIComponent(id)}catch(_){}id=id.replace(/^ev-/,'');
+ return D.map.find(n=>n.id===id)||D.map.find(n=>jLegacy.get(n)===id)||null};
+
 /* ---------- Knight's path map ---------- */
 if($('#quest')&&D.map){
  const M=D.map.slice().sort((a,b)=>a.date.localeCompare(b.date)),VX={};V.forEach(v=>{if(v.x)VX[v.x]=v});
@@ -560,19 +572,28 @@ if($('#quest')&&D.map){
  addEventListener('pointermove',e=>{if(!down)return;const dx=e.clientX-sx;if(Math.abs(dx)>5){map.dataset.dragged=1;map.classList.add('grab')}map.scrollLeft=sl-dx});
  addEventListener('pointerup',()=>{down=false;map.classList.remove('grab');setTimeout(()=>delete map.dataset.dragged,0)});
  map.addEventListener('wheel',e=>{if(Math.abs(e.deltaY)>Math.abs(e.deltaX)&&map.scrollWidth>map.clientWidth){const before=map.scrollLeft;map.scrollLeft+=e.deltaY;if(map.scrollLeft!==before)e.preventDefault()}},{passive:false});
+ const jl=$('.q-journey');
+ if(jl){const sync=()=>{const n=M[cur];jl.href=n?'/journey/?e='+encodeURIComponent(jId(n)):'/journey/'};
+  const _show=show;show=(i,sc)=>{_show(i,sc);sync()};sync()}
  layout();show(cur,false);requestAnimationFrame(()=>place(true));
+ // back from My Journey: /?e=<id>#quest selects that stop and scrolls the map into view
+ const backE=new URLSearchParams(location.search).get('e');
+ if(backE){const n=jFind(backE);if(n){const i=M.indexOf(n);if(i>=0){setF('all');show(i,true);
+   const go=()=>{const q=$('#quest');scrollTo({top:Math.max(0,q.getBoundingClientRect().top+scrollY-70),behavior:'instant'});place(true)};
+   requestAnimationFrame(go);addEventListener('load',()=>setTimeout(go,50),{once:true});setTimeout(go,400)}}}
  let rt;addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(layout,150)});
 }
 
 /* ---------- My Journey | The Full Story (alternative view of D.map) ---------- */
 if($('#journey')&&D.map){
  const FC={...MAPCAT,...MAPTAG},VX={};V.forEach(v=>{if(v.x)VX[v.x]=v});
- const slugify=s=>String(s).toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/&/g,' and ').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,64).replace(/-+$/,'');
  // same source as the map: D.map, ordered by real date, ties keep the original array order
- const seen={};
- const E=D.map.map((n,i)=>({n,i})).sort((a,b)=>a.n.date.localeCompare(b.n.date)||a.i-b.i).map(({n,i},k)=>{
-  let id=n.date+'-'+slugify(n.title);if(seen[id])id+='-'+(++seen[id]);else seen[id]=1;
-  return Object.assign({},n,{id,k,src:i,y:n.date.slice(0,4)})});
+ const E=D.map.map((n,i)=>({n,i})).sort((a,b)=>a.n.date.localeCompare(b.n.date)||a.i-b.i).map(({n,i},k)=>
+  Object.assign({},n,{id:jId(n),legacy:jLegacy.get(n),k,src:i,y:n.date.slice(0,4)}));
+ // data integrity: every event needs a unique id (falls back to the legacy slug when `id` is missing)
+ {const ids=E.map(e=>e.id),dup=ids.filter((x,i)=>ids.indexOf(x)!==i),miss=D.map.filter(n=>!n.id).length;
+  if(dup.length)console.warn('[My Journey] duplicate event ids:',dup);
+  if(miss)console.warn('[My Journey] events without a permanent id (using date+title slug):',miss);}
  const T=E.length,YEARS=[...new Set(E.map(e=>e.y))];
  const has=(e,f)=>f==='all'||e.cat===f||(e.tags||[]).includes(f);
  const st={cat:'all',year:'all',hl:false,mode:'deck'};
@@ -582,14 +603,18 @@ if($('#journey')&&D.map){
  let m=(Q.get('mode')||'').toLowerCase();m={interactive:'deck',deck:'deck',story:'story',extended:'story'}[m]||'';
  if(!m){try{m=localStorage.getItem(LS)||''}catch(_){}}
  st.mode=m==='story'?'story':'deck';
- if(FC[Q.get('cat')])st.cat=Q.get('cat');
+ if(FC[Q.get('cat')]||Q.get('cat')==='newyear')st.cat=Q.get('cat');
  if(YEARS.includes(Q.get('year')))st.year=Q.get('year');
  if(Q.get('hl')==='1')st.hl=true;
- const byId=id=>E.find(e=>e.id===id);
- const hashId=()=>{try{return decodeURIComponent(location.hash.slice(1))}catch(_){return ''}};
- let want=byId(hashId());
+ const norm=id=>{try{id=decodeURIComponent(id||'')}catch(_){}return id.replace(/^ev-/,'')};
+ const byId=id=>{id=norm(id);return id?(E.find(e=>e.id===id)||E.find(e=>e.legacy===id)):undefined};
+ const hashId=()=>location.hash.slice(1);
+ // ?e=<id> (from the map button) wins over the hash; unknown ids fall back to the start
+ let want=byId(Q.get('e')||'')||byId(hashId());
  if(want&&!pass(want)){st.cat='all';st.year='all';st.hl=false}
 
+ // body keeps a transform from its entrance animation, which would make position:fixed relative to the page; keep fixed UI on <html>
+ ['#jsHud','.js-prog'].forEach(q=>{const el=$(q);if(el)document.documentElement.appendChild(el)});
  const deck=$('#jDeck'),story=$('#jStory'),track=$('#jdTrack'),stage=$('#jdStage'),mini=$('#jdMini'),sList=$('#jsList');
  $('#jTotal').textContent=T;
  if(T)$('#jRange').textContent=`${fm(E[0].date)} → ${fm(E[T-1].date)}`;
@@ -619,6 +644,7 @@ if($('#journey')&&D.map){
   const cnt=(c,y,h)=>E.filter(e=>has(e,c)&&(y==='all'||e.y===y)&&(!h||!!e.star)).length;
   $('#jCats').innerHTML='<span class="lbl">Category</span>'+[['all','All',null],...Object.entries(FC).map(([k,[l,c]])=>[k,l,c])].map(([k,l,c])=>
    `<button class="chip q-chip" data-jc="${k}" aria-pressed="${st.cat===k}"${c?` style="--c:${c}"`:''}>${c?'<i></i>':''}${esc(l)}<em>${cnt(k,st.year,st.hl)}</em></button>`).join('')
+   +`<button class="chip j-nyf" data-jc="newyear" aria-pressed="${st.cat==='newyear'}">🎄 New Year<em>${cnt('newyear',st.year,st.hl)}</em></button>`
    +`<button class="chip j-hl" data-jh aria-pressed="${st.hl}">★ Highlights only<em>${cnt(st.cat,st.year,true)}</em></button>`;
   $('#jYears').innerHTML='<span class="lbl">Year</span>'+['all',...YEARS].map(y=>`<button class="chip" data-jy="${y}" aria-pressed="${st.year===y}">${y==='all'?'All years':y}<em>${cnt(st.cat,y,st.hl)}</em></button>`).join('');
   const ly=new Set(L.map(e=>e.y));
@@ -655,6 +681,7 @@ if($('#journey')&&D.map){
   mini.innerHTML=L.map((e,i)=>{const y=ys[e.y]?'':(ys[e.y]=1,`<span class="jm-y">${e.y}</span>`);
    return `<button class="jm${e.star?' star':''}" data-p="${i}" style="--c:${catOf(e)[1]}" aria-label="${esc(dateOf(e))}: ${esc(e.title)}">${y}<i></i></button>`}).join('')+'<span class="jm-fill" aria-hidden="true"></span>';
   deck.classList.toggle('is-empty',!L.length);
+  mini.classList.toggle('dense',L.length>60);
  }
  function paintDeck(instant){
   const cards=track.children;
@@ -670,7 +697,8 @@ if($('#journey')&&D.map){
   if(instant)requestAnimationFrame(()=>track.classList.remove('no-anim'));
   $('#jdPrev').disabled=pos<=0;$('#jdNext').disabled=pos>=L.length-1;
   $('#jdCount').innerHTML=L.length?`<b>${pos+1}</b> / ${L.length}`:'0 / 0';
-  mini.querySelectorAll('.jm').forEach(b=>{const p=+b.dataset.p;b.classList.toggle('on',p===pos);b.classList.toggle('done',p<pos);b.setAttribute('aria-current',p===pos?'step':'false')});
+  mini.querySelectorAll('.jm').forEach(b=>{const p=+b.dataset.p;b.classList.toggle('on',p===pos);b.classList.toggle('done',p<pos);b.setAttribute('aria-current',p===pos?'step':'false');b.tabIndex=p===pos?0:-1});
+  if(mini.classList.contains('dense')){const b=mini.querySelector('.jm.on');if(b)mini.scrollTo({left:Math.max(0,b.offsetLeft+b.offsetWidth/2-mini.clientWidth/2),behavior:'instant'})}
   const f=mini.querySelector('.jm-fill');if(f)f.style.width=L.length>1?(pos/(L.length-1)*100)+'%':'0';
  }
 
@@ -703,7 +731,7 @@ if($('#journey')&&D.map){
  const absTop=el=>{let y=0;for(let n=el;n;n=n.offsetParent)y+=n.offsetTop;return y};
  addEventListener('scrollend',()=>{if(lock){lock=0;onScroll()}});
  function paintStory(){
-  $('#jsCount').innerHTML=L.length?`<em>${L[pos].y}</em><b>${pos+1}</b> / ${L.length}`:'0 / 0';
+  $('#jsCount').innerHTML=L.length?`<em>${L[pos].y}</em><span><b>${pos+1}</b> / ${L.length}</span>`:'0 / 0';
   $('#jsPrev').disabled=pos<=0;$('#jsNext').disabled=pos>=L.length-1;
   sList.querySelectorAll('.js-card.on').forEach(c=>c.classList.remove('on'));const c=cardEl(pos);if(c)c.classList.add('on');
  }
@@ -730,22 +758,34 @@ if($('#journey')&&D.map){
   if(moved||o.instant)stopAll();
   paintDeck(o.instant||st.mode!=='deck');paintStory();
   if(st.mode==='story'&&!o.noScroll)scrollStory(pos,o.instant);
-  writeUrl();
+  if(o.kb)requestAnimationFrame(()=>fixFocus(o));
+  writeUrl();syncBack();
  }
+ function syncBack(){const e=L[pos];$$('.j-back,.js-outro a[href^="/"]').forEach(a=>a.href=e?'/?e='+encodeURIComponent(e.id)+'#quest':'/#quest')}
+ function goStart(){if(!L.length)return;go(0,{noScroll:true});
+  if(st.mode==='story'){const it=story.querySelector('.js-intro')||sList;lock=Date.now()+1600;scrollTo({top:Math.max(0,absTop(it)-84),behavior:RM?'instant':'smooth'})}
+  else scrollTo({top:Math.max(0,absTop($('#jTools'))-74),behavior:'instant'});
+  $('#jsStart').blur()}
  function setMode(mm,scroll=true){st.mode=mm;try{localStorage.setItem(LS,mm)}catch(_){}
-  stopAll();deck.hidden=mm!=='deck';story.hidden=mm!=='story';
+  stopAll();deck.hidden=mm!=='deck';story.hidden=mm!=='story';deck.inert=mm!=='deck';story.inert=mm!=='story';
   J.classList.toggle('mode-story',mm==='story');
   $$('[data-jm]').forEach(b=>{const on=b.dataset.jm===mm;b.setAttribute('aria-selected',on);b.tabIndex=on?0:-1});
-  $('#jsHud').hidden=mm!=='story';
+  $('#jsHud').hidden=mm!=='story';$('#jsHud').inert=mm!=='story';
   if(mm==='story'){if(scroll)scrollStory(pos,true);onScroll()}
   else{paintDeck(true);if(scroll){const t=deck.getBoundingClientRect().top;if(t<0||t>innerHeight*.5)scrollTo({top:Math.max(0,$('#jTools').getBoundingClientRect().top+scrollY-74),behavior:'instant'})}}
   writeUrl();
  }
  const J=$('#journey');
  const copy=u=>{const v=location.origin+u,done=()=>toast('Link copied');
-  const fb=()=>{const i=document.createElement('textarea');i.value=v;i.style.position='fixed';i.style.opacity='0';document.body.appendChild(i);i.select();try{document.execCommand('copy')}catch(_){}i.remove();done()};
-  navigator.clipboard?navigator.clipboard.writeText(v).then(done,fb):fb()};
- J.addEventListener('click',e=>{
+  const fail=()=>{toast('Could not copy automatically. Copy the link manually:');showLink(v)};
+  const fb=()=>{const i=document.createElement('textarea');i.value=v;i.setAttribute('readonly','');i.style.cssText='position:fixed;top:0;left:0;opacity:0';document.body.appendChild(i);i.select();i.setSelectionRange(0,v.length);
+   let ok=false;try{ok=document.execCommand('copy')===true}catch(_){}i.remove();ok?done():fail()};
+  if(navigator.clipboard&&navigator.clipboard.writeText&&window.isSecureContext!==false)navigator.clipboard.writeText(v).then(done,fb);else fb()};
+ const showLink=v=>{let b=$('#jLinkBox');if(!b){b=document.createElement('div');b.id='jLinkBox';b.className='j-linkbox';b.setAttribute('role','alert');
+   b.innerHTML='<input readonly aria-label="Link to this event"><button type="button" class="btn sm" aria-label="Close">×</button>';document.body.appendChild(b);
+   b.querySelector('button').onclick=()=>{b.hidden=true}}
+  const inp=b.querySelector('input');inp.value=v;b.hidden=false;inp.focus();inp.select()};
+ const onJClick=e=>{
   const t=e.target;let b;
   if((b=t.closest('[data-jm]'))){if(b.dataset.jm!==st.mode)setMode(b.dataset.jm);return}
   if((b=t.closest('[data-jc]'))){st.cat=b.dataset.jc;apply();return}
@@ -754,13 +794,15 @@ if($('#journey')&&D.map){
   if(t.closest('#jReset,[data-jreset]')){st.cat='all';st.year='all';st.hl=false;apply();return}
   if((b=t.closest('[data-jj]'))){const i=L.findIndex(x=>x.y===b.dataset.jj);if(i<0)return;
    if(st.mode==='story'){const s=sList.querySelector(`.js-year[data-y="${b.dataset.jj}"]`);go(i,{noScroll:true});if(s){lock=Date.now()+1600;scrollTo({top:absTop(s)-74,behavior:RM?'instant':'smooth'})}}else go(i);return}
+  if(t.closest('#jsStart')){goStart();return}
   if(t.closest('#jdPrev,#jsPrev')){go(pos-1);return}
   if(t.closest('#jdNext,#jsNext')){go(pos+1);return}
   if((b=t.closest('.jm'))){go(+b.dataset.p);return}
   if((b=t.closest('[data-share]'))){copy(linkFor(L[+b.dataset.share]));return}
   if(t.closest('#jCopy')){copy(linkFor(L[pos]));return}
   if((b=t.closest('#jFilt'))){const o=$('#jTools').classList.toggle('open');b.setAttribute('aria-expanded',o);return}
- });
+ };
+ J.addEventListener('click',onJClick);$('#jsHud').addEventListener('click',onJClick);
  // neighbours in the deck: a click brings them to the centre instead of opening media/links
  track.addEventListener('click',e=>{const c=e.target.closest('.jd-card');if(c&&!c.classList.contains('on')){e.preventDefault();e.stopPropagation();go(+c.dataset.p)}},true);
  // wheel, swipe, keys
@@ -778,12 +820,19 @@ if($('#journey')&&D.map){
  stage.addEventListener('pointercancel',()=>{sx=null});
  document.addEventListener('keydown',e=>{
   if(e.altKey||e.ctrlKey||e.metaKey||!L.length)return;
-  const t=e.target;if(t.closest&&t.closest('input,select,textarea,video,iframe,[contenteditable="true"]'))return;
+  const t=e.target;keyFrom=t;if(t.closest&&t.closest('input,select,textarea,video,iframe,[contenteditable="true"]'))return;
   if(t.closest&&t.closest('[role=tablist]')&&(e.key==='ArrowLeft'||e.key==='ArrowRight')){e.preventDefault();setMode(st.mode==='deck'?'story':'deck');$(`[data-jm="${st.mode}"]`).focus();return}
+  const onMini=t.closest&&t.closest('.jm');
   const k={ArrowRight:1,ArrowLeft:-1}[e.key];
-  if(k){e.preventDefault();go(pos+k);return}
-  if(e.key==='Home'||e.key==='End'){e.preventDefault();go(e.key==='Home'?0:L.length-1)}
+  if(k){e.preventDefault();go(pos+k,{kb:true,mini:!!onMini});return}
+  if(e.key==='Home'||e.key==='End'){e.preventDefault();go(e.key==='Home'?0:L.length-1,{kb:true,mini:!!onMini})}
  });
+ // focus: when a keyboard step disables the focused arrow (first/last stop), move focus to the other arrow;
+ // when focus was on the mini timeline, keep it on the current dot
+ let keyFrom=null;
+ const fixFocus=o=>{let a=document.activeElement;if((!a||a===document.body)&&keyFrom&&keyFrom.disabled)a=keyFrom;
+  if(o.mini){const b=mini.querySelector('.jm.on');if(b){b.focus({preventScroll:true});return}}
+  if(a&&a.disabled){const pair={'jdPrev':'jdNext','jdNext':'jdPrev','jsPrev':'jsNext','jsNext':'jsPrev'}[a.id];const b=pair&&$('#'+pair);if(b&&!b.disabled)b.focus({preventScroll:true})}};
  addEventListener('hashchange',()=>{const w=byId(hashId());if(!w)return;if(!pass(w)){st.cat='all';st.year='all';st.hl=false;apply(w.id)}else go(L.findIndex(x=>x.id===w.id))});
 
  // init
