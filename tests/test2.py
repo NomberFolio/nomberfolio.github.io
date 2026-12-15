@@ -33,27 +33,27 @@ with sync_playwright() as p:
         ok(r[0]==exp['y25star'] and r[1],f"Highlights only + 2025 -> {r}")
         pg.click('#jReset');pg.wait_for_timeout(300)
         r=pg.evaluate("()=>[document.querySelectorAll('.jd-card').length,document.querySelector('#jFound').innerText,document.querySelector('#jReset').disabled,location.search]")
-        ok(r[0]==45 and r[2],f"Reset -> {r}")
+        ok(r[0]==46 and r[2],f"Reset -> {r}")
         # jump to year
         pg.click('[data-jj="2026"]');pg.wait_for_timeout(600)
         r=pg.evaluate("()=>document.querySelector('.jd-card.on .jd-date b').innerText")
         ok('2026' in r,f"Jump to 2026 in deck -> {r}")
         # mini-timeline click
         pg.locator('.jm').nth(10).click();pg.wait_for_timeout(2500)
-        ok(pg.evaluate("()=>document.querySelector('#jdCount').innerText")=='11 / 45','mini timeline click -> 11 / 45')
+        ok(pg.evaluate("()=>document.querySelector('#jdCount').innerText")=='11 / 46','mini timeline click -> 11 / 45')
         # neighbour click
         nb=pg.locator('.jd-card[data-p="11"]').bounding_box()
         pg.evaluate("()=>document.querySelector('#jdStage').scrollIntoView({block:'center',behavior:'instant'})");pg.wait_for_timeout(200);nb=pg.locator('.jd-card[data-p="11"]').bounding_box()
         if nb and w>500:
             pg.mouse.click(nb['x']+40, nb['y']+nb['height']/2);pg.wait_for_timeout(600)
-            ok(pg.evaluate("()=>document.querySelector('#jdCount').innerText")=='12 / 45','click on right neighbour brings it to centre')
+            ok(pg.evaluate("()=>document.querySelector('#jdCount').innerText")=='12 / 46','click on right neighbour brings it to centre')
         # swipe on mobile
         if w<500:
             pg.locator('#jdStage').scroll_into_view_if_needed()
             bb=pg.locator('#jdStage').bounding_box();y=bb['y']+bb['height']*0.7
             pg.evaluate(f"""()=>{{const s=document.querySelector('#jdStage');const mk=(t,x)=>new PointerEvent(t,{{pointerType:'touch',clientX:x,clientY:{y},bubbles:true}});s.dispatchEvent(mk('pointerdown',300));s.dispatchEvent(mk('pointerup',120))}}""")
             pg.wait_for_timeout(600)
-            ok(pg.evaluate("()=>document.querySelector('#jdCount').innerText")=='12 / 45','swipe left -> next event')
+            ok(pg.evaluate("()=>document.querySelector('#jdCount').innerText")=='12 / 46','swipe left -> next event')
         cur=pg.evaluate("()=>document.querySelector('.jd-card.on h3').innerText")
         pg.click('[data-jm="story"]');pg.wait_for_timeout(1000)
         r=pg.evaluate("()=>({t:document.querySelector('.js-card.on h3')?.innerText,top:Math.round(document.querySelector('.js-card.on').getBoundingClientRect().top),hash:location.hash,search:location.search})")

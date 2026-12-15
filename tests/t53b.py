@@ -21,7 +21,7 @@ with sync_playwright() as p:
             pg.evaluate("()=>document.querySelector('#jdStage').scrollIntoView({block:'center',behavior:'instant'})");pg.wait_for_timeout(300)
             nb=pg.locator('.jd-card[data-p="11"]').bounding_box()
             pg.mouse.click(nb['x']+15, nb['y']+nb['height']/2);pg.wait_for_timeout(800)
-            ok(pg.evaluate("()=>document.querySelector('#jdCount').innerText")=='12 / 45',f'{w} neighbour click centres it')
+            ok(pg.evaluate("()=>document.querySelector('#jdCount').innerText")=='12 / 46',f'{w} neighbour click centres it')
         # non-active deck card controls not focusable
         pg.evaluate("()=>document.body.focus()"); bad=[]
         for _ in range(120):

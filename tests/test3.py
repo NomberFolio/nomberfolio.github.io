@@ -10,7 +10,7 @@ with sync_playwright() as p:
         pg.goto(B+'/',wait_until='networkidle');pg.wait_for_timeout(800)
         pg.locator('#quest').scroll_into_view_if_needed();pg.wait_for_timeout(500)
         r=pg.evaluate("()=>({nodes:document.querySelectorAll('.q-node').length,count:document.querySelector('#qCount').innerText,chips:[...document.querySelectorAll('.q-chip')].map(c=>c.innerText.replace(/\\s+/g,' ')),panel:document.querySelector('#qPanel h4')?.innerText,btn:document.querySelector('.q-journey')?.getAttribute('href'),overflow:document.documentElement.scrollWidth>document.documentElement.clientWidth+1})")
-        ok(r['nodes']==45 and r['count']=='45',f"{w} map renders 45 stops; panel '{r['panel']}'")
+        ok(r['nodes']==46 and r['count']=='46',f"{w} map renders 46 stops; panel '{r['panel']}'")
         print('  chips',r['chips'])
         ok((r['btn'] or '').startswith('/journey/'),f"Explore My Full Journey button links to the journey ({r['btn']})")
         ok(not r['overflow'],f'{w} home: no horizontal overflow')

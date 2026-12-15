@@ -24,7 +24,7 @@ with sync_playwright() as p:
     pg.on('pageerror',lambda e:err.append(str(e)))
     pg.goto(B+'/',wait_until='networkidle'); pg.wait_for_timeout(1000)
     r=pg.evaluate("()=>[document.querySelector('#qPanel h4').textContent,Math.round(scrollY),document.querySelectorAll('.q-node').length]")
-    ok(r[0]=='Knighted on day 66' and r[1]==0 and r[2]==45,f'map without ?e unchanged {r}')
+    ok(r[0]=='Knighted on day 66' and r[1]==0 and r[2]==46,f'map without ?e unchanged {r}')
     pg.goto(B+'/?e=does-not-exist#quest',wait_until='networkidle'); pg.wait_for_timeout(1000)
     r=pg.evaluate("()=>document.querySelector('#qPanel h4').textContent")
     ok(r=='Knighted on day 66',f'map unknown ?e -> default {r}')
