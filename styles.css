@@ -623,7 +623,7 @@ body.v-wall-on{overflow:hidden}
 .j-rev{opacity:0;transform:translateY(22px);transition:opacity .6s ease,transform .6s cubic-bezier(.2,.7,.2,1)}
 .j-rev.in{opacity:1;transform:none}
 .js-prog{position:fixed;left:0;right:0;top:0;height:3px;z-index:60;pointer-events:none;display:none}
-.journey.mode-story .js-prog{display:block}
+.js-prog.show{display:block}
 .js-prog i{display:block;height:100%;background:linear-gradient(90deg,var(--a2),var(--a1),var(--a3));transform-origin:0 50%;transform:scaleX(0);box-shadow:0 0 12px var(--a1)}
 .js-hud{position:fixed;left:50%;bottom:18px;z-index:40;display:flex;align-items:center;gap:6px;padding:6px;border-radius:99px;border:1px solid rgba(124,92,255,.5);background:rgba(13,13,24,.92);backdrop-filter:blur(10px);box-shadow:0 10px 30px -10px rgba(0,0,0,.8),0 0 24px -10px var(--a1);transform:translate(-50%,140%);opacity:0;transition:transform .3s,opacity .3s}
 .js-hud.show{transform:translate(-50%,0);opacity:1}

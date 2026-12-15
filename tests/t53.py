@@ -1,0 +1,100 @@
+from playwright.sync_api import sync_playwright
+import json
+import os
+B=os.environ.get('SITE_URL','http://127.0.0.1:8091').rstrip('/')
+res=[]
+def ok(c,m): res.append(('PASS' if c else 'FAIL')+' '+m)
+with sync_playwright() as p:
+    b=p.chromium.launch(**({'executable_path':os.environ['CHROME_PATH']} if os.environ.get('CHROME_PATH') else {}),args=['--use-angle=swiftshader','--enable-unsafe-swiftshader','--no-sandbox'])
+    for w,h in ((1440,900),(390,844)):
+        ctx=b.new_context(viewport={'width':w,'height':h}); pg=ctx.new_page(); err=[]
+        pg.on('pageerror',lambda e:err.append(str(e))); warn=[]; pg.on('console',lambda m: warn.append(m.text) if m.type=='warning' and 'Journey' in m.text else None)
+        pg.goto(B+'/journey/',wait_until='networkidle'); pg.wait_for_timeout(800)
+        ids=pg.evaluate("()=>PORTFOLIO.map.map(e=>e.id)")
+        ok(len(ids)==45 and len(set(ids))==45 and all(ids),f'{w} ids: {len(ids)} events, {len(set(ids))} unique, missing {sum(1 for i in ids if not i)}')
+        ok(not warn,f'{w} no id warnings {warn}')
+        # legacy link
+        pg.goto(B+'/journey/?mode=story#2024-11-29-i-ate-the-injective-cap-i-bought-for-1000-inj',wait_until='networkidle'); pg.wait_for_timeout(2800)
+        r=pg.evaluate("()=>[document.querySelector('.js-card.on h3')?.textContent,location.hash]")
+        ok(r[0] and 'ate the Injective cap' in r[0],f'{w} legacy hash link resolves {r}')
+        # ?e= by id
+        pg.goto(B+'/journey/?e=2025-08-13-my-first-3d-inj-animation',wait_until='networkidle'); pg.wait_for_timeout(1500)
+        r=pg.evaluate("()=>[document.querySelector('.jd-card.on h3').textContent,document.querySelector('#jdCount').innerText]")
+        ok('3D' in r[0],f'{w} ?e=id opens event {r}')
+        pg.goto(B+'/journey/?e=nope-unknown',wait_until='networkidle'); pg.wait_for_timeout(800)
+        ok(pg.evaluate("()=>document.querySelector('#jdCount').innerText")=='1 / 45',f'{w} unknown ?e -> start')
+        # New Year
+        for mode in ('interactive','story'):
+            pg.goto(B+f'/journey/?mode={mode}',wait_until='networkidle')
+            if w<500: pg.click('#jFilt')
+            n=pg.evaluate("()=>document.querySelector('[data-jc=newyear] em').textContent")
+            pg.click('[data-jc=newyear]'); pg.wait_for_timeout(400)
+            r=pg.evaluate("()=>[document.querySelectorAll('.jd-card').length,document.querySelectorAll('.js-card').length,document.querySelector('#jFound').innerText,location.search]")
+            ok(n=='4' and r[0]==4 and r[1]==4 and '4 of 45' in r[2],f'{w} {mode} New Year filter chip={n} {r}')
+        # HUD mode switch + start
+        pg.goto(B+'/journey/?mode=story&year=2025',wait_until='networkidle'); pg.wait_for_timeout(800)
+        pg.evaluate("()=>document.querySelector('#jsNext').click()"); pg.wait_for_timeout(1500)
+        pg.evaluate("()=>document.querySelector('#jsNext').click()"); pg.wait_for_timeout(1500)
+        cur=pg.evaluate("()=>document.querySelector('.js-card.on h3').textContent")
+        pg.evaluate("()=>document.querySelector('#jsStart').click()"); pg.wait_for_timeout(1800)
+        r=pg.evaluate("()=>[document.querySelector('#jsCount').innerText,Math.round(scrollY),document.querySelector('.js-intro').getBoundingClientRect().top]")
+        ok(r[1]<600,f'{w} story Back to start {r}')
+        pg.evaluate("()=>document.querySelector('#jsNext').click()"); pg.wait_for_timeout(1500)
+        cur=pg.evaluate("()=>document.querySelector('.js-card.on h3').textContent")
+        pg.evaluate("()=>document.querySelector('#jsMode').click()"); pg.wait_for_timeout(600)
+        r=pg.evaluate("()=>[document.querySelector('.jd-card.on h3').textContent,document.querySelector('#jDeck').hidden,location.search,document.querySelector('#jdCount').innerText]")
+        ok(r[0]==cur and not r[1] and 'year=2025' in r[2] and 'interactive' in r[2],f'{w} HUD -> Interactive keeps event+filters {cur!r} {r}')
+        # back link
+        r=pg.evaluate("()=>document.querySelector('.j-back').getAttribute('href')")
+        ok(r.startswith('/?e='),f'{w} back link {r}')
+        # focus: hidden mode not focusable
+        pg.goto(B+'/journey/?mode=interactive',wait_until='networkidle'); pg.wait_for_timeout(500)
+        r=pg.evaluate("""()=>{const f=[...document.querySelectorAll('#jStory a,#jStory button,#jStory [tabindex],#jsHud button')];
+          return f.filter(x=>{x.focus();return document.activeElement===x}).length}""")
+        ok(r==0,f'{w} deck mode: hidden story/HUD focusable controls = {r}')
+        pg.click('[data-jm=story]'); pg.wait_for_timeout(500)
+        r=pg.evaluate("""()=>{const f=[...document.querySelectorAll('#jDeck a,#jDeck button,#jDeck [tabindex]')];
+          return f.filter(x=>{x.focus();return document.activeElement===x}).length}""")
+        ok(r==0,f'{w} story mode: hidden deck focusable controls = {r}')
+        # keyboard in deck + focus ring
+        pg.goto(B+'/journey/?mode=interactive',wait_until='networkidle'); pg.wait_for_timeout(500)
+        pg.focus('#jdNext')
+        for i in range(44): pg.keyboard.press('ArrowRight')
+        pg.wait_for_timeout(400)
+        r=pg.evaluate("()=>[document.querySelector('#jdCount').innerText,document.activeElement.id,document.querySelector('#jdNext').disabled]")
+        ok(r[0]=='45 / 45' and r[2] and r[1]!='',f'{w} keyboard to last stop, focus kept {r}')
+        pg.focus('#jdPrev'); pg.keyboard.press('Home'); pg.wait_for_timeout(300)
+        r=pg.evaluate("()=>[document.querySelector('#jdCount').innerText,document.activeElement.id]")
+        ok(r[0]=='1 / 45',f'{w} Home {r}')
+        pg.evaluate("()=>document.querySelector('.jm.on').focus()"); pg.keyboard.press('ArrowRight'); pg.wait_for_timeout(300)
+        r=pg.evaluate("()=>[document.querySelector('#jdCount').innerText,document.activeElement.className]")
+        ok(r[0]=='2 / 45' and 'jm' in r[1],f'{w} mini timeline arrows keep focus {r}')
+        r=pg.evaluate("()=>{const b=document.activeElement;const s=getComputedStyle(b);return [b.matches(':focus-visible'),s.outlineStyle,s.outlineWidth]}")
+        ok(r[0] and r[1]!='none',f'{w} visible focus ring {r}')
+        # copy failure
+        pg.evaluate("""()=>{Object.defineProperty(navigator,'clipboard',{value:{writeText:()=>Promise.reject(new Error('denied'))},configurable:true});document.execCommand=()=>false}""")
+        pg.click('#jCopy'); pg.wait_for_timeout(300)
+        r=pg.evaluate("()=>[document.querySelector('#toast')?.textContent,document.querySelector('#jLinkBox')&&!document.querySelector('#jLinkBox').hidden,document.querySelector('#jLinkBox input')?.value]")
+        ok('copied' not in (r[0] or '').lower() and r[1] and '/journey/' in (r[2] or ''),f'{w} copy failure shows error + manual link {r}')
+        pg.evaluate("""()=>{Object.defineProperty(navigator,'clipboard',{value:{writeText:()=>Promise.resolve()},configurable:true})}""")
+        pg.evaluate("()=>{const b=document.querySelector('#jLinkBox');if(b)b.hidden=true}"); pg.click('#jCopy'); pg.wait_for_timeout(300)
+        ok(pg.evaluate("()=>document.querySelector('#toast').textContent")=='Link copied',f'{w} copy success still shows Link copied')
+        # map link
+        pg.goto(B+'/',wait_until='networkidle'); pg.wait_for_timeout(800)
+        h0=pg.evaluate("()=>document.querySelector('.q-journey').getAttribute('href')")
+        t0=pg.evaluate("()=>document.querySelector('#qPanel h4').textContent")
+        pg.click('#qPanel [data-q="1"]'); pg.wait_for_timeout(500)
+        h1=pg.evaluate("()=>document.querySelector('.q-journey').getAttribute('href')")
+        t1=pg.evaluate("()=>document.querySelector('#qPanel h4').textContent")
+        ok(h0!=h1 and h1.startswith('/journey/?e='),f'{w} map button follows selection {t0!r}->{h0} ; {t1!r}->{h1}')
+        pg.click('.q-journey'); pg.wait_for_load_state('networkidle'); pg.wait_for_timeout(1500)
+        r=pg.evaluate("()=>document.querySelector('.jd-card.on h3').textContent")
+        ok(r==t1,f'{w} journey opens map-selected event {r!r}')
+        pg.click('.j-back'); pg.wait_for_load_state('networkidle'); pg.wait_for_timeout(1200)
+        r=pg.evaluate("()=>[document.querySelector('#qPanel h4').textContent,Math.round(document.querySelector('#quest').getBoundingClientRect().top),location.href]")
+        ok(r[0]==t1 and -5<r[1]<140,f'{w} back to map selects same stop {r}')
+        ok(not err,f'{w} no JS errors {err}')
+        ok(not pg.evaluate("()=>document.documentElement.scrollWidth>document.documentElement.clientWidth+1"),f'{w} no overflow')
+        ctx.close()
+    b.close()
+print('\n'.join(res))

@@ -691,6 +691,8 @@ if($('#journey')&&D.map){
    c.style.opacity=a>1?0:(d?.38:1);c.style.zIndex=10-a;c.style.visibility=a>2?'hidden':'visible';
    c.classList.toggle('on',!d);c.setAttribute('aria-hidden',d?'true':'false');
    c.querySelectorAll('a,button,[tabindex]').forEach(x=>{if(d)x.setAttribute('tabindex','-1');else x.removeAttribute('tabindex')});
+   // on small phones .jd-body scrolls (overflow:auto) and Chrome makes scrollers keyboard-focusable: keep inactive ones out of Tab
+   const bd=c.querySelector('.jd-body');if(bd){if(d)bd.setAttribute('tabindex','-1');else bd.removeAttribute('tabindex')}
    if(!d){c.querySelectorAll('.player').forEach(x=>x.setAttribute('tabindex','0'));const ds=c.querySelector('.jd-desc');if(ds)ds.setAttribute('tabindex','0')}
    if(a<=2)c.querySelectorAll('img[data-src]').forEach(im=>{im.src=im.dataset.src;im.removeAttribute('data-src')});
   }
@@ -743,7 +745,8 @@ if($('#journey')&&D.map){
   if(Date.now()<lock)return;
   const line=vh*.38;let p=0;const cs=sList.querySelectorAll('.js-card');
   for(const c of cs){if(c.getBoundingClientRect().top<=line)p=+c.dataset.p;else break}
-  if(p!==pos){pos=p;paintStory();paintDeck(true);urlSoon()}})}
+  if(p!==pos){pos=p;paintStory();paintDeck(true);syncBack();urlSoon()}
+  syncHud()})}
  addEventListener('scroll',onScroll,{passive:true});addEventListener('resize',onScroll);
 
  /* shared navigation + url */
@@ -753,7 +756,7 @@ if($('#journey')&&D.map){
   return location.pathname+'?'+sp+(e?'#'+e.id:'')}
  function writeUrl(){const u=linkFor(L[pos]);if(location.pathname+location.search+location.hash!==u)history.replaceState(null,'',u)}
  function go(p,o={}){
-  if(!L.length){paintDeck(true);paintStory();writeUrl();return}
+  if(!L.length){paintDeck(true);paintStory();writeUrl();syncBack();return}
   const np=Math.max(0,Math.min(L.length-1,p)),moved=np!==pos;pos=np;
   if(moved||o.instant)stopAll();
   paintDeck(o.instant||st.mode!=='deck');paintStory();
@@ -761,6 +764,8 @@ if($('#journey')&&D.map){
   if(o.kb)requestAnimationFrame(()=>fixFocus(o));
   writeUrl();syncBack();
  }
+ // sticky HUD: inert while it is off screen (not .show) or not in Story mode, so it never catches keyboard focus
+ function syncHud(){const h=$('#jsHud');h.inert=h.hidden||!h.classList.contains('show')}
  function syncBack(){const e=L[pos];$$('.j-back,.js-outro a[href^="/"]').forEach(a=>a.href=e?'/?e='+encodeURIComponent(e.id)+'#quest':'/#quest')}
  function goStart(){if(!L.length)return;go(0,{noScroll:true});
   if(st.mode==='story'){const it=story.querySelector('.js-intro')||sList;lock=Date.now()+1600;scrollTo({top:Math.max(0,absTop(it)-84),behavior:RM?'instant':'smooth'})}
@@ -769,11 +774,14 @@ if($('#journey')&&D.map){
  function setMode(mm,scroll=true){st.mode=mm;try{localStorage.setItem(LS,mm)}catch(_){}
   stopAll();deck.hidden=mm!=='deck';story.hidden=mm!=='story';deck.inert=mm!=='deck';story.inert=mm!=='story';
   J.classList.toggle('mode-story',mm==='story');
-  $$('[data-jm]').forEach(b=>{const on=b.dataset.jm===mm;b.setAttribute('aria-selected',on);b.tabIndex=on?0:-1});
-  $('#jsHud').hidden=mm!=='story';$('#jsHud').inert=mm!=='story';
+  $$('.j-modes [data-jm]').forEach(b=>{const on=b.dataset.jm===mm;b.setAttribute('aria-selected',on);b.tabIndex=on?0:-1});
+  $('#jsHud').hidden=mm!=='story';
+  // progress bar lives on <html> (moved out of .journey), so its visibility is toggled on the element itself
+  const pb=$('.js-prog');if(pb)pb.classList.toggle('show',mm==='story');
+  syncHud();
   if(mm==='story'){if(scroll)scrollStory(pos,true);onScroll()}
   else{paintDeck(true);if(scroll){const t=deck.getBoundingClientRect().top;if(t<0||t>innerHeight*.5)scrollTo({top:Math.max(0,$('#jTools').getBoundingClientRect().top+scrollY-74),behavior:'instant'})}}
-  writeUrl();
+  syncBack();writeUrl();
  }
  const J=$('#journey');
  const copy=u=>{const v=location.origin+u,done=()=>toast('Link copied');
@@ -821,7 +829,7 @@ if($('#journey')&&D.map){
  document.addEventListener('keydown',e=>{
   if(e.altKey||e.ctrlKey||e.metaKey||!L.length)return;
   const t=e.target;keyFrom=t;if(t.closest&&t.closest('input,select,textarea,video,iframe,[contenteditable="true"]'))return;
-  if(t.closest&&t.closest('[role=tablist]')&&(e.key==='ArrowLeft'||e.key==='ArrowRight')){e.preventDefault();setMode(st.mode==='deck'?'story':'deck');$(`[data-jm="${st.mode}"]`).focus();return}
+  if(t.closest&&t.closest('[role=tablist]')&&(e.key==='ArrowLeft'||e.key==='ArrowRight')){e.preventDefault();setMode(st.mode==='deck'?'story':'deck');$(`.j-modes [data-jm="${st.mode}"]`).focus();return}
   const onMini=t.closest&&t.closest('.jm');
   const k={ArrowRight:1,ArrowLeft:-1}[e.key];
   if(k){e.preventDefault();go(pos+k,{kb:true,mini:!!onMini});return}
@@ -842,7 +850,7 @@ if($('#journey')&&D.map){
  // deep link: keep the linked event pinned while fonts/images settle, until the visitor interacts
  let pin=null;const unpin=()=>{pin=null};
  ['wheel','touchstart','pointerdown','keydown'].forEach(ev=>addEventListener(ev,unpin,{passive:true}));
- const settle=()=>{if(!pin)return;const k=L.findIndex(e=>e.id===pin);if(k<0)return;pos=k;paintStory();paintDeck(true);
+ const settle=()=>{if(!pin)return;const k=L.findIndex(e=>e.id===pin);if(k<0)return;pos=k;paintStory();paintDeck(true);syncBack();
   if(st.mode==='story')scrollStory(k,true);else scrollTo({top:Math.max(0,absTop($('#jTools'))-74),behavior:'instant'});lock=Date.now()+300;writeUrl()};
  if(want){pin=want.id;settle();document.fonts&&document.fonts.ready.then(settle);addEventListener('load',()=>{settle();setTimeout(settle,400)},{once:true});setTimeout(()=>{settle();pin=null},2500)}
 }

@@ -1,0 +1,43 @@
+from playwright.sync_api import sync_playwright
+import os
+B=os.environ.get('SITE_URL','http://127.0.0.1:8091').rstrip('/')
+ok=lambda c,m:print(('PASS ' if c else 'FAIL ')+m)
+with sync_playwright() as p:
+    b=p.chromium.launch(**({'executable_path':os.environ['CHROME_PATH']} if os.environ.get('CHROME_PATH') else {}),args=['--use-angle=swiftshader','--enable-unsafe-swiftshader','--no-sandbox'])
+    for w,h in ((1440,900),(390,844)):
+        ctx=b.new_context(viewport={'width':w,'height':h});pg=ctx.new_page();err=[]
+        pg.on('pageerror',lambda e:err.append(str(e)))
+        pg.goto(B+'/',wait_until='networkidle');pg.wait_for_timeout(800)
+        pg.locator('#quest').scroll_into_view_if_needed();pg.wait_for_timeout(500)
+        r=pg.evaluate("()=>({nodes:document.querySelectorAll('.q-node').length,count:document.querySelector('#qCount').innerText,chips:[...document.querySelectorAll('.q-chip')].map(c=>c.innerText.replace(/\\s+/g,' ')),panel:document.querySelector('#qPanel h4')?.innerText,btn:document.querySelector('.q-journey')?.getAttribute('href'),overflow:document.documentElement.scrollWidth>document.documentElement.clientWidth+1})")
+        ok(r['nodes']==45 and r['count']=='45',f"{w} map renders 45 stops; panel '{r['panel']}'")
+        print('  chips',r['chips'])
+        ok((r['btn'] or '').startswith('/journey/'),f"Explore My Full Journey button links to the journey ({r['btn']})")
+        ok(not r['overflow'],f'{w} home: no horizontal overflow')
+        pg.locator('.q-node').nth(3).click(force=True);pg.wait_for_timeout(400)
+        t=pg.evaluate("()=>document.querySelector('#qPanel h4').innerText");ok(t==pg.evaluate("()=>window.PORTFOLIO.map.slice().sort((a,b)=>a.date.localeCompare(b.date))[3].title"),f'map dot click -> {t}')
+        pg.click('.q-chip[data-f="video"]');pg.wait_for_timeout(300)
+        dim=pg.evaluate("()=>document.querySelectorAll('.q-node.dim').length");ok(dim==35,f'map Video filter dims {dim} stops')
+        pg.click('.q-chip[data-f="all"]');pg.click('[data-q="1"]');pg.wait_for_timeout(300)
+        print('  panel next ->',pg.evaluate("()=>document.querySelector('.qp-nav span').innerText"))
+        bb=pg.locator('.q-journey').bounding_box();qm=pg.locator('#qMap').bounding_box()
+        print('  button box',bb,'map box bottom',qm['y']+qm['height'])
+        pg.screenshot(path=f'/tmp/home_map_{w}.png',clip={'x':0,'y':max(0,bb['y']-260),'width':w,'height':360})
+        pg.click('.q-journey');pg.wait_for_load_state('networkidle');pg.wait_for_timeout(500)
+        ok(pg.url.endswith('/journey/') or '/journey/' in pg.url,f'button opens {pg.url}')
+        pg.click('.j-back');pg.wait_for_load_state('networkidle');pg.wait_for_timeout(1500)
+        ok(pg.url.endswith('#quest') and '/?e=' in pg.url and abs(pg.evaluate("()=>document.querySelector('#quest').getBoundingClientRect().top"))<200,f'Back to map -> {pg.url}')
+        for u in ('/videos/','/design/','/thanks.html','/art3d.html'):
+            pg.goto(B+u,wait_until='networkidle');pg.wait_for_timeout(300)
+            o=pg.evaluate("()=>document.documentElement.scrollWidth>document.documentElement.clientWidth+1");ok(not o,f'{u} no overflow')
+        ok(not err,f'no JS errors {err}')
+        # reduced motion journey
+        ctx2=b.new_context(viewport={'width':w,'height':h},reduced_motion='reduce');p2=ctx2.new_page();e2=[];p2.on('pageerror',lambda e:e2.append(str(e)))
+        p2.goto(B+'/journey/?mode=story',wait_until='networkidle');p2.wait_for_timeout(400)
+        r=p2.evaluate("()=>[getComputedStyle(document.querySelector('.js-card')).opacity,getComputedStyle(document.querySelector('.jd-card')).transitionDuration]")
+        ok(r[0]=='1',f'reduced motion: cards visible without animation {r}');ok(not e2,'reduced motion no errors')
+        p2.keyboard.press('ArrowRight');p2.wait_for_timeout(300);print('  story ArrowRight ->',p2.evaluate("()=>document.querySelector('#jsCount').innerText"))
+        p2.goto(B+'/journey/?mode=interactive',wait_until='networkidle');p2.wait_for_timeout(300);p2.screenshot(path=f'/tmp/j_deck_{w}.png')
+        p2.goto(B+'/journey/?mode=story#2024-05-10-joined-the-premier-ninjas-family',wait_until='networkidle');p2.wait_for_timeout(1500);p2.screenshot(path=f'/tmp/j_story_{w}.png')
+        ctx2.close();ctx.close()
+    b.close()
