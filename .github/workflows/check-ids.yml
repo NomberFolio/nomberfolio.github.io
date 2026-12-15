@@ -1,0 +1,11 @@
+name: Check map event ids
+on:
+  pull_request:
+  push:
+    branches: [main]
+jobs:
+  check-ids:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 tools/check_ids.py
