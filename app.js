@@ -185,17 +185,17 @@ function createWall(cfg){
 const XV=V.filter(v=>v.x);
 const totalXV=XV.reduce((a,v)=>a+(v.xv||0),0),totalXL=XV.reduce((a,v)=>a+(v.xl||0),0);
 $$('[data-stat]').forEach(e=>{const k=e.dataset.stat;const val={videos:V.length,videosfloor:Math.floor(XV.length/5)*5,xviews:totalXV,xlikes:totalXL,injvideos:XV.filter(v=>v.tp.includes('Injective')).length,lounge:D.lounge.length,
- loungeimp:D.lounge.reduce((a,l)=>a+l.imp,0),loungevv:D.lounge.reduce((a,l)=>a+l.vv,0),projects:D.current.length+(D.featured||[]).length+D.previous.length+D.stopped.length+(D.dissolved||[]).length,behance:D.behance.length,videoslist:V.filter(v=>!v.tp.includes('InjectiveFit21')&&!v.tp.includes('RU')).length,art:(D.art||[]).length}[k];if(val!=null)e.dataset.count=val});
+ loungeimp:D.lounge.reduce((a,l)=>a+l.imp,0),loungevv:D.lounge.reduce((a,l)=>a+l.vv,0),projects:D.current.length+(D.featured||[]).length+D.previous.length+D.stopped.length+(D.dissolved||[]).length,behance:D.behance.length,videoslist:V.filter(v=>v.all||!v.tp.includes('InjectiveFit21')&&!v.tp.includes('RU')).length,art:(D.art||[]).length}[k];if(val!=null)e.dataset.count=val});
 
-// home: the 4 newest videos (InjectiveFit21 and RU clips live only on the videos page)
+// home: the 4 newest videos (InjectiveFit21 and RU clips live only on the videos page, unless the video has all:true)
 if($('#homeVideos')){
- const pick=V.slice().sort((a,b)=>b.d.localeCompare(a.d)).filter(v=>!v.tp.includes('InjectiveFit21')&&!v.tp.includes('RU')).slice(0,4);
+ const pick=V.slice().sort((a,b)=>b.d.localeCompare(a.d)).filter(v=>v.all||!v.tp.includes('InjectiveFit21')&&!v.tp.includes('RU')).slice(0,4);
  $('#homeVideos').innerHTML=pick.map(vCard).join('');
 }
 // videos page
 if($('#vGrid')){
  const slug=s=>String(s).toLowerCase().replace(/&/g,'and').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'');
- const HIDDEN=new Set(['InjectiveFit21','RU']),VV=V.filter(v=>!v.tp.some(t=>HIDDEN.has(t)));
+ const HIDDEN=new Set(['InjectiveFit21','RU']),VV=V.filter(v=>v.all||!v.tp.some(t=>HIDDEN.has(t)))  /* v.all: a hidden-topic video (e.g. RU with English subtitles) also shown in All, years and home */;
  const years=[...new Set(VV.map(v=>v.d.slice(0,4)))];
  const tc={};VV.forEach(v=>v.tp.forEach(t=>tc[t]=(tc[t]||0)+1));HIDDEN.forEach(t=>{const n=V.filter(v=>v.tp.includes(t)).length;if(n)tc[t]=n});
  const topics=Object.entries(tc).sort((a,b)=>b[1]-a[1]).map(x=>x[0]);
