@@ -18,6 +18,7 @@ OFFICIAL = {
     'x': 'https://x.com/INJPlayground',
     'telegram': 'https://t.me/INJPlayground',
 }
+ANNOUNCEMENT = 'https://x.com/INJPlayground/status/2136796309130813788'
 
 with sync_playwright() as p:
     b = p.chromium.launch(**({'executable_path': os.environ['CHROME_PATH']} if os.environ.get('CHROME_PATH') else {}),
@@ -28,6 +29,7 @@ with sync_playwright() as p:
         pg = ctx.new_page(); err = []
         pg.on('pageerror', lambda e: err.append(str(e)))
         pg.goto(B + '/', wait_until='networkidle'); pg.wait_for_timeout(700)
+        pg.wait_for_function("()=>{const i=document.querySelector('.tag.vfounder img');return !!(i&&i.complete&&i.naturalWidth>0)}", timeout=5000)
         pg.evaluate("()=>document.querySelector('#inj-playground').scrollIntoView({block:'center',behavior:'instant'})")
         pg.wait_for_function("()=>{const i=document.querySelector('#inj-playground .inj-logo img');return !!(i&&i.complete&&i.naturalWidth>0)}", timeout=5000)
 
@@ -136,7 +138,7 @@ with sync_playwright() as p:
     ok(ev['n'] == 47 and len(set(ev['ids'])) == 47 and all(ev['ids']), f'data: 47 events, unique ids')
     ok(e.get('date') == '2026-12-25' and e.get('cat') == 'milestone' and e.get('title') == TITLE and e.get('desc') == DESC
        and e.get('img') == 'assets/journey/inj-playground-release.png', f'event contract: {e.get("date")} {e.get("cat")} {e.get("title")!r}')
-    ok(e.get('link') == OFFICIAL['website'] and e.get('xu') == OFFICIAL['x'], f'event links: {e.get("xu")} + {e.get("link")}')
+    ok(e.get('link') == OFFICIAL['website'] and e.get('xu') == ANNOUNCEMENT, f'event links: {e.get("xu")} + {e.get("link")}')
     ok('github' not in str(e).lower(), f'event has no private repository link')
     r = pg.evaluate("()=>({qCount:document.querySelector('#qCount').innerText,nodes:document.querySelectorAll('.q-node').length})")
     ok(r['qCount'] == '47' and r['nodes'] == 47, f'map counters auto-update {r}')
@@ -154,7 +156,7 @@ with sync_playwright() as p:
     ok(r['title'] == TITLE and r['cat'] == 'MILESTONE' and r['desc'] == DESC
        and r['imgOk'] and r['imgsrc'] == 'assets/journey/inj-playground-release.png',
        f'map event panel shows title/category/description/release cover {r["title"]!r} {r["cat"]}')
-    ok(any(x[1] == OFFICIAL['website'] for x in r['links']) and any(x[1] == OFFICIAL['x'] for x in r['links'])
+    ok(any(x[1] == OFFICIAL['website'] for x in r['links']) and any(x[1] == ANNOUNCEMENT for x in r['links'])
        and all('github' not in x[1].lower() for x in r['links']), f'map event links {r["links"]}')
     ok(r['journey'] == '/journey/?e=' + EID, f'map journey button targets event {r["journey"]}')
     pg.click('.q-journey'); pg.wait_for_load_state('networkidle'); pg.wait_for_timeout(1400)
@@ -168,7 +170,7 @@ with sync_playwright() as p:
     ok(r['title'] == TITLE and r['count'] == '47 / 47' and r['total'] == '47' and r['cat'] == 'MILESTONE'
        and r['date'] == 'Dec 25, 2026' and r['imgOk'],
        f'Interactive Journey deep link shows new event {r["title"]!r} {r["count"]} {r["date"]}')
-    ok(any(x[1] == OFFICIAL['website'] for x in r['links']) and any(x[1] == OFFICIAL['x'] for x in r['links'])
+    ok(any(x[1] == OFFICIAL['website'] for x in r['links']) and any(x[1] == ANNOUNCEMENT for x in r['links'])
        and all('github' not in x[1].lower() for x in r['links']), f'journey event links {r["links"]}')
     ok(r['back'] == '/?e=' + EID + '#quest', f'journey back link targets event {r["back"]}')
     pg.click('.j-back'); pg.wait_for_load_state('networkidle'); pg.wait_for_timeout(1200)
