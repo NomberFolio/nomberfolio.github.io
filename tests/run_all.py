@@ -7,7 +7,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
-SUITES = ["test2.py", "test3.py", "t53.py", "t53b.py", "t53c.py", "t54.py"]
+SUITES = ["test2.py", "test3.py", "t53.py", "t53b.py", "t53c.py", "t54.py", "t55.py"]
 env = dict(os.environ)
 server = None
 if not env.get("SITE_URL"):

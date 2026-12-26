@@ -39,3 +39,4 @@ A single suite can also be run directly, for example `python3 tests/t54.py`. It 
 | `t53b.py` | Small phones (320/360/390/1440): long descriptions and several buttons; Tab skips inactive cards; synthetic 100/200-event mini timeline (test-only data injection) |
 | `t53c.py` | Links still resolve after an event is renamed; map `?e=` behaviour |
 | `t54.py` | Story progress bar visibility and movement; Back to map follows the current event (scroll, arrows, keys, wheel, swipe, timeline, mode switch, filters, empty result, deep link); sticky HUD "Interactive" button keyboard access |
+| `t55.py` | INJ Playground integration: hero founder badge composition, anchor scroll offset and reduced motion, Experience project block and public links, About link, Journey event on the map and in both modes, Milestone filter, responsive layout and privacy |
