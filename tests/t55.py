@@ -36,6 +36,8 @@ with sync_playwright() as p:
           const tags=[...document.querySelectorAll('.hero-titles .tag')];
           const founder=q('.tag.vfounder'), im=founder&&founder.querySelector('img');
           const open=q('.open-tag'), group=q('.hero-titles');
+          const tagRow=q('.hero .tag-row'), allPills=[...tagRow.querySelectorAll('.tag')];
+          const pillXs=[...new Set(allPills.map(e=>Math.round(rect(e).left)))], pillYs=[...new Set(allPills.map(e=>Math.round(rect(e).top)))];
           const inj=q('#inj-playground'), card=q('.inj-card');
           const links=[...document.querySelectorAll('#inj-playground .inj-links a')].map(a=>({t:a.innerText.replace(/\\s+/g,' ').trim(),h:a.getAttribute('href'),tg:a.getAttribute('target'),rel:a.getAttribute('rel')}));
           const about=q('.about-inj-link');
@@ -51,6 +53,10 @@ with sync_playwright() as p:
             iconOk:!!im&&im.complete&&im.naturalWidth>0&&/inj-playground\\.webp/.test(im.getAttribute('src')),
             heroH:+rect(q('#heroWrap')).height.toFixed(1),
             openSeparate:!!open&&rect(open).top>=rect(group).bottom-1,
+            gridCols:getComputedStyle(tagRow).gridTemplateColumns.split(' ').filter(x=>x&&x!=='none').length,
+            pillsN:allPills.length, pillXs:pillXs.length, pillYs:pillYs.length,
+            pillW:+rect(allPills[0]).width.toFixed(1), rowW:+rect(tagRow).width.toFixed(1),
+            pillsWrapOk:allPills.every(e=>e.scrollWidth<=e.clientWidth+1),
             blockText:inj?inj.innerText.replace(/\\s+/g,' ').trim():'',
             blockId:inj&&inj.id,
             cardInView:!!card&&rect(card).left>=-1&&rect(card).right<=innerWidth+1,
@@ -68,9 +74,13 @@ with sync_playwright() as p:
         ok(r['href'] == '#inj-playground' and r['iconOk'], f'{w} founder badge links to #inj-playground with original logo')
         ok(max(r['heights']) - min(r['heights']) < 0.3 and len(set(r['fonts'])) == 1 and len(set(r['radii'])) == 1 and len(set(r['pads'])) == 1,
            f'{w} hero titles share height/font/padding/radius {r["heights"]} {r["fonts"]} {r["pads"]} {r["radii"]}')
-        ok(r['openSeparate'], f'{w} open-to-collaborations is a separate compact line')
         if w >= 1280:
+            ok(r['openSeparate'], f'{w} open-to-collaborations is a separate compact line')
             ok(r['rows'] == 1 and r['heroH'] <= 763, f'{w} desktop hero titles fit one row and hero height did not grow ({r["heroH"]}px)')
+        else:
+            ok(r['gridCols'] == 2 and r['pillsN'] == 4 and r['pillXs'] == 2 and r['pillYs'] == 2
+               and r['pillsWrapOk'] and abs(r['pillW'] - (r['rowW'] - 6) / 2) < 1.5,
+               f'{w} mobile hero pills form a full-width 2x2 grid {r["pillW"]}px x 4 in {r["rowW"]}px')
         ok(r['blockId'] == 'inj-playground' and 'Building for the Ecosystem' in r['blockText'], f'{w} INJ Playground block and subheading present')
         bt = r['blockText'].lower()
         ok(all(x in bt for x in ('inj playground', 'founder & developer', 'released', 'injective ecosystem discovery hub.',
